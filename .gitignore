@@ -1,0 +1,8 @@
+datasets/
+models/*.pth
+legacy/datasets/
+__pycache__/
+*.pyc
+.venv/
+venv/
+legacy/checkpoints/*.pth

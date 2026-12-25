@@ -1,0 +1,18 @@
+# Versions verified together on Python 3.10.12 (CPU) while building this package.
+# The original development machine used Python 3.11 (the .pyc files in the
+# original archive were cpython-311), so 3.10 - 3.12 are all fine.
+#
+# For a CUDA build, install torch and torchvision from the PyTorch index first
+# (see README section 11), then install the rest with this file.
+
+torch==2.14.1
+torchvision==0.29.2
+numpy==2.2.6
+pandas==2.3.3
+pillow==12.3.0
+fastapi==0.162.5
+uvicorn==0.54.0
+python-multipart==0.0.32
+
+# only needed by scripts/verify_install.py (FastAPI TestClient)
+httpx==0.29.0

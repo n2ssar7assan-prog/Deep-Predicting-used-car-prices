@@ -1,0 +1,39 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>تسعير العربيات المستعملة</title>
+<style>
+body{margin:0;font-family:Tahoma,"Segoe UI",sans-serif;background:#e9ecef;color:#14202b}
+main{max-width:520px;margin:auto;padding:24px 16px}
+h1{font-size:1.5rem;border-bottom:5px solid #f2b705;padding-bottom:8px}
+label{display:block;margin-top:12px}
+input,select,button{width:100%;box-sizing:border-box;padding:10px;margin-top:4px;font:inherit;border:1px solid #9aa5ae;border-radius:6px;background:#fff}
+button{margin-top:18px;background:#14202b;color:#fff;cursor:pointer}
+img{max-width:100%;margin-top:10px;border-radius:6px}
+output{display:block;margin-top:18px;font-size:1.6rem;font-weight:bold;text-align:center}
+</style></head><body><main>
+<h1>تسعير العربيات المستعملة</h1>
+<form id="f">
+<label>صورة العربية<input type="file" name="file" accept="image/*" required></label><img id="pv" alt="" hidden>
+<label>الماركة<select name="brand" required></select></label>
+<label>الموديل<select name="model" required></select></label>
+<label>سنة الصنع<input type="number" name="year" min="1990" max="2027" required></label>
+<label>الكيلومترات<input type="number" name="mileage_km" min="0" required></label>
+<label>ناقل الحركة<select name="transmission"></select></label>
+<label>الوقود<select name="fuel"></select></label>
+<label>اللون<select name="colour"></select></label>
+<button>توقع السعر</button></form><output id="out"></output>
+</main><script>
+const f=document.getElementById('f'),out=document.getElementById('out'),pv=document.getElementById('pv');
+const fill=(n,a)=>f.elements[n].replaceChildren(...a.map(v=>new Option(v,v)));
+fetch('/options').then(r=>r.json()).then(o=>{
+ fill('brand',Object.keys(o.models).sort());
+ const m=()=>fill('model',o.models[f.elements.brand.value]);
+ f.elements.brand.onchange=m;m();
+ ['transmission','fuel','colour'].forEach(n=>fill(n,o[n]));
+});
+f.elements.file.onchange=e=>{const x=e.target.files[0];if(x){pv.src=URL.createObjectURL(x);pv.hidden=false}};
+f.onsubmit=async e=>{e.preventDefault();out.textContent='جاري الحساب…';
+ try{const r=await fetch('/predict',{method:'POST',body:new FormData(f)});const d=await r.json();
+ if(!r.ok)throw 0;
+ out.textContent=`${d.price.toLocaleString('en')} جنيه (متوسط الخطأ حوالي ${d.error_pct}%)`;}
+ catch{out.textContent='حصل خطأ، راجع البيانات والسيرفر';}};
+</script></body></html>

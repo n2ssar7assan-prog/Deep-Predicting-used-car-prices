@@ -1,0 +1,441 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>تسعير السيارات المستعملة</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Tahoma, "Segoe UI", sans-serif;
+    background: #e9ecef;
+    color: #14202b;
+}
+
+main {
+    max-width: 540px;
+    margin: auto;
+    padding: 24px 16px;
+}
+
+h1 {
+    font-size: 1.5rem;
+    border-bottom: 5px solid #f2b705;
+    padding-bottom: 12px;
+}
+
+label {
+    display: block;
+    margin-top: 14px;
+    font-weight: bold;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 6px;
+    font: inherit;
+    border: 1px solid #9aa5ae;
+    border-radius: 7px;
+    background: white;
+}
+
+button {
+    margin-top: 20px;
+    background: #14202b;
+    color: white;
+    cursor: pointer;
+    border: none;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+img {
+    max-width: 100%;
+    max-height: 300px;
+    display: block;
+    margin: 12px auto;
+    border-radius: 8px;
+}
+
+#detection {
+    margin-top: 15px;
+    padding: 14px;
+    background: white;
+    border-radius: 8px;
+    border-right: 5px solid #f2b705;
+    display: none;
+}
+
+#detectedBrand {
+    font-size: 19px;
+    font-weight: bold;
+}
+
+#confidence {
+    color: #167b45;
+    font-weight: bold;
+    margin-top: 7px;
+}
+
+#note {
+    font-size: 13px;
+    color: #666;
+    margin-top: 7px;
+}
+
+#out {
+    display: block;
+    margin-top: 20px;
+    font-size: 1.5rem;
+    font-weight: bold;
+    text-align: center;
+}
+
+#status {
+    margin-top: 10px;
+    text-align: center;
+    color: #555;
+}
+
+</style>
+</head>
+
+<body>
+
+<main>
+
+<h1>تسعير السيارات المستعملة</h1>
+
+<form id="f">
+
+<label>
+صورة العربية
+<input
+    type="file"
+    name="file"
+    accept="image/*"
+    required
+>
+</label>
+
+<img id="pv" alt="صورة السيارة" hidden>
+
+<div id="detection">
+
+    <div>الماركة المتعرف عليها:</div>
+
+    <div id="detectedBrand"></div>
+
+    <div id="confidence"></div>
+
+    <div id="note">
+        يمكنك تعديل الماركة يدويًا من القائمة بالأسفل.
+    </div>
+
+</div>
+
+<label>
+الماركة
+<select name="brand" required></select>
+</label>
+
+<label>
+الموديل
+<select name="model" required></select>
+</label>
+
+<label>
+سنة الصنع
+<input
+    type="number"
+    name="year"
+    min="1990"
+    max="2027"
+    required
+>
+</label>
+
+<label>
+الكيلومترات
+<input
+    type="number"
+    name="mileage_km"
+    min="0"
+    required
+>
+</label>
+
+<label>
+ناقل الحركة
+<select name="transmission" required></select>
+</label>
+
+<label>
+الوقود
+<select name="fuel" required></select>
+</label>
+
+<label>
+اللون
+<select name="colour" required></select>
+</label>
+
+<button id="predictBtn" type="submit">
+توقع السعر
+</button>
+
+</form>
+
+<div id="status"></div>
+
+<output id="out"></output>
+
+</main>
+
+<script>
+
+const f = document.getElementById("f");
+
+const out = document.getElementById("out");
+const pv = document.getElementById("pv");
+
+const detection = document.getElementById("detection");
+const detectedBrand = document.getElementById("detectedBrand");
+const confidence = document.getElementById("confidence");
+const note = document.getElementById("note");
+
+const statusBox = document.getElementById("status");
+const predictBtn = document.getElementById("predictBtn");
+
+let originalDetectedBrand = null;
+
+
+const fill = (name, values) => {
+
+    const select = f.elements[name];
+
+    select.replaceChildren(
+        ...values.map(v => new Option(v, v))
+    );
+
+};
+
+
+function updateModels() {
+
+    const brand = f.elements.brand.value;
+
+    const models = window.carOptions.models[brand] || [];
+
+    fill("model", models);
+
+}
+
+
+function setDetectionResult(data) {
+
+    originalDetectedBrand = data.brand;
+
+    detectedBrand.textContent = data.brand;
+
+    confidence.textContent =
+        "نسبة الثقة: " + data.confidence.toFixed(2) + "%";
+
+    note.textContent =
+        "يمكنك تعديل الماركة يدويًا من القائمة بالأسفل.";
+
+    detection.style.display = "block";
+
+    f.elements.brand.value = data.brand;
+
+    updateModels();
+
+    statusBox.textContent =
+        "تم التعرف على الماركة بنجاح.";
+
+}
+
+
+async function detectBrand(file) {
+
+    detection.style.display = "none";
+
+    out.textContent = "";
+
+    statusBox.textContent =
+        "جاري التعرف على ماركة العربية...";
+
+    predictBtn.disabled = true;
+
+    const fd = new FormData();
+
+    fd.append("file", file);
+
+    try {
+
+        const response = await fetch("/detect-brand", {
+            method: "POST",
+            body: fd
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "فشل التعرف على الماركة");
+        }
+
+        setDetectionResult(data);
+
+    }
+
+    catch (error) {
+
+        statusBox.textContent =
+            "تعذر التعرف التلقائي: " + error.message;
+
+    }
+
+    finally {
+
+        predictBtn.disabled = false;
+
+    }
+
+}
+
+
+// Load price model options
+
+fetch("/options")
+
+.then(response => response.json())
+
+.then(options => {
+
+    window.carOptions = options;
+
+    fill("brand", Object.keys(options.models).sort());
+
+    updateModels();
+
+    ["transmission", "fuel", "colour"].forEach(name => {
+        fill(name, options[name]);
+    });
+
+})
+
+.catch(() => {
+
+    statusBox.textContent =
+        "تعذر تحميل بيانات التطبيق.";
+
+});
+
+
+// Image upload
+
+f.elements.file.onchange = async event => {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    pv.src = URL.createObjectURL(file);
+
+    pv.hidden = false;
+
+    await detectBrand(file);
+
+};
+
+
+// Manual brand correction
+
+f.elements.brand.onchange = () => {
+
+    updateModels();
+
+    if (
+        originalDetectedBrand &&
+        f.elements.brand.value !== originalDetectedBrand
+    ) {
+
+        note.textContent =
+            "تم تعديل الماركة يدويًا. نسبة الثقة المعروضة تخص التوقع الأصلي.";
+
+        statusBox.textContent =
+            "تم تغيير الماركة يدويًا.";
+
+    }
+
+};
+
+
+// Price prediction
+
+f.onsubmit = async event => {
+
+    event.preventDefault();
+
+    out.textContent = "";
+
+    statusBox.textContent = "جاري حساب السعر...";
+
+    predictBtn.disabled = true;
+
+    try {
+
+        const response = await fetch("/predict", {
+            method: "POST",
+            body: new FormData(f)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "فشل حساب السعر");
+        }
+
+        out.textContent =
+            data.price.toLocaleString("en-US") + " جنيه";
+
+        statusBox.textContent =
+            "متوسط الخطأ التقديري للموديل: " +
+            data.error_pct + "%";
+
+    }
+
+    catch (error) {
+
+        out.textContent = "";
+
+        statusBox.textContent =
+            "حدث خطأ: " + error.message;
+
+    }
+
+    finally {
+
+        predictBtn.disabled = false;
+
+    }
+
+};
+
+</script>
+
+</body>
+</html>
